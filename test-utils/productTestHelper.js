@@ -1,31 +1,61 @@
-const fs = require('fs/promises');
-const { create, destroy } = require('../products');
+const products = require('../products')
+const orders = require('../orders')
+const productData = require('../data/product1.json')
 
-const productTestHelper = {
-  testProductIds: [],
+let createdProducts = []
+let createdOrders = []
 
-  async setupTestData() {
-    console.log('Loading test products...');
-    const data = await fs.readFile('data/full-products.json', 'utf-8');
-    const testProducts = JSON.parse(data);
+async function setupTestData() {
 
-    for (const product of testProducts) {
-      if (!product.price) {
-        product.price = Math.floor(Math.random() * 100) + 1;
-      }
-      const createdProduct = await create(product);
-      this.testProductIds.push(createdProduct.id); // Store the created product's ID
-    }
-    console.log('Test products loaded successfully');
-  },
+  console.log('Loading test products...')
 
-  async cleanupTestData() {
-    console.log('Cleaning up test products...');
-    for (const productId of this.testProductIds) {
-      await destroy(productId);
-    }
-    console.log('Test products cleaned up successfully');
-  },
-};
+  for (let i = 0; i < 5; i++) {
 
-module.exports = productTestHelper;
+    const createdProduct = await products.create({
+      ...productData,
+      _id: undefined
+    })
+
+    createdProducts.push(createdProduct)
+  }
+}
+
+async function createTestOrders(count = 5) {
+
+  for (let i = 0; i < count; i++) {
+
+    const order = await orders.create({
+      buyerEmail: `test${i}@example.com`,
+      products: createdProducts.map(p => p._id),
+      status: 'CREATED'
+    })
+
+    createdOrders.push(order)
+  }
+}
+
+async function cleanupTestData() {
+
+  console.log('Cleaning up test products...')
+
+  for (const product of createdProducts) {
+    await products.destroy(product._id)
+  }
+
+  console.log('Cleaning up test orders...')
+
+  for (const order of createdOrders) {
+    await orders.destroy(order._id)
+  }
+
+  createdProducts = []
+  createdOrders = []
+
+  console.log('Test products and orders cleaned up successfully')
+}
+
+module.exports = {
+  setupTestData,
+  createTestOrders,
+  cleanupTestData
+}
